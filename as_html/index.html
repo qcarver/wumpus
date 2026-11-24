@@ -983,18 +983,17 @@
       else act("grab");
     }
 
-    function availableShiftAction() {
-      if (!game || !bowState.held || game.ended) return "N/A";
-      if ((game.position === game.cave.gold && !game.gold) || (game.position === game.cave.map && !game.map)) return "Pickup";
-      if (game.position === game.cave.entry) return "Climb";
-      return "Shoot";
-    }
-    function updateActionState() {
+    function actionState() {
+      const state = !game || !bowState.held || game.ended ? "N/A" :
+        (game.position === game.cave.gold && !game.gold) || (game.position === game.cave.map && !game.map) ? "Pickup" :
+        game.position === game.cave.entry ? "Climb" : "Shoot";
+      if (game) game.actionState = state;
       const button = document.querySelector("#action-state");
-      if (!button) return;
-      const action = availableShiftAction();
-      button.textContent = `Action (${action})`;
-      button.disabled = action === "N/A";
+      if (button) {
+        button.textContent = `Action (${state})`;
+        button.disabled = state === "N/A";
+      }
+      return state;
     }
 
     function render() {
@@ -1117,7 +1116,7 @@
       ui.gold.textContent = game.gold ? "Yes" : "No";
       ui.message.textContent = game.message;
       ui.percepts.replaceChildren();
-      updateActionState();
+      actionState();
       const currentPercepts = percepts();
       const stenchActive = currentPercepts.has("stench") && game.alive && !game.ended;
       if (stenchActive && !fliesActive) {
@@ -1300,7 +1299,7 @@
     });
     pullBow.addEventListener("pointercancel", relaxBow);
     function performSidebarAction() {
-      const action = availableShiftAction();
+      const action = actionState();
       if (action === "Pickup") act("grab", { viaEnter: true });
       else if (action === "Climb") act("climb");
       else if (action === "Shoot") {
