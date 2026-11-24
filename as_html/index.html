@@ -199,6 +199,9 @@
     }
     .config label { display: grid; gap: 4px; color: var(--muted); }
     .config label.check { display: flex; align-items: center; gap: 7px; padding-bottom: 7px; }
+    .config .seed-mode { display: grid; gap: 2px; align-content: end; margin: 0; padding: 0; border: 0; }
+    .config .seed-mode legend { padding: 0 0 4px; color: var(--muted); }
+    .config .seed-mode label { display: flex; align-items: center; gap: 7px; }
     .config input[type="number"], .config input[type="text"] {
       width: 86px; padding: 7px; color: white; background: #080a0b; border: 1px solid #806a45; border-radius: 4px;
       font-family: "Alegreya", Georgia, "Times New Roman", serif;
@@ -565,6 +568,11 @@
           <label>Arrows <input id="arrows" type="number" min="0" max="9" value="1"></label>
           <label>Pillars % <input id="bumpers" type="number" min="0" max="35" value="20"></label>
           <label>Seed <input id="seed" type="text" value="first-cut" spellcheck="false"></label>
+          <fieldset class="seed-mode">
+            <legend>Seed behavior</legend>
+            <label class="check"><input type="radio" name="seed-mode" value="once" checked> Use once</label>
+            <label class="check"><input type="radio" name="seed-mode" id="reuse-seed" value="reuse"> Reuse seed</label>
+          </fieldset>
           <label class="check"><input id="possible" type="checkbox" checked> guarantee safe gold path</label>
           <button class="primary" type="submit">New cave</button>
         </form>
@@ -652,6 +660,8 @@
     let deadWumpusRoomCuePlayed = false;
     let mapFadeTimer = null;
     let startFadeTimer = null;
+    let seedEditedSinceLastCave = false;
+    document.querySelector("#seed").addEventListener("input", () => { seedEditedSinceLastCave = true; });
 
     function developerConsoleIsOpen() {
       const isFirefox = /firefox/i.test(navigator.userAgent);
@@ -662,11 +672,16 @@
 
     function seedForNewCave() {
       const input = document.querySelector("#seed");
-      if (developerConsoleIsOpen()) return input.value.trim() || "wumpus";
-      const localWords = [...new Set(
-        document.documentElement.textContent.match(/\b[a-z][a-z0-9]*\b/g) || ["wumpus"]
-      )];
-      const seed = localWords[Math.floor(Math.random() * localWords.length)];
+      const enteredSeed = input.value.trim();
+      const reuseSeed = document.querySelector("#reuse-seed").checked;
+      const seedWasEdited = seedEditedSinceLastCave;
+      let seed = enteredSeed || "wumpus";
+      if (!reuseSeed && !seedWasEdited && !developerConsoleIsOpen()) {
+        const localWords = [...new Set(
+          document.documentElement.textContent.match(/\b[a-z][a-z0-9]*\b/g) || ["wumpus"]
+        )];
+        seed = localWords[Math.floor(Math.random() * localWords.length)];
+      }
       input.value = seed;
       return seed;
     }
@@ -771,6 +786,7 @@
       };
       try {
         const cave = generateCave(config);
+        seedEditedSinceLastCave = false;
         game = {
           config, cave, position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
