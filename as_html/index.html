@@ -702,7 +702,16 @@
         (pillarRow === heroRow + 1 && pillarCol === heroCol + 1);
     }
 
+    function goldIsFullyHidden(cave) {
+      const row = Math.floor(cave.gold / cave.n), col = cave.gold % cave.n;
+      if (row + 1 >= cave.n || col + 1 >= cave.n) return false;
+      return cave.blocked.has((row + 1) * cave.n + col + 1);
+    }
+
     function safePathExists(cave) {
+      // The diagonal pillar in front of a room fully masks anything in it.
+      // A reachable but invisible gold room is not a playable safe-gold cave.
+      if (goldIsFullyHidden(cave)) return false;
       const todo = [cave.entry], seen = new Set(todo);
       while (todo.length) {
         const here = todo.shift();
