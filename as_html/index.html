@@ -649,6 +649,7 @@
     const chingCue = new Audio("assets/warble-C.mp3");
     const deadWumpusRoomCue = new Audio("assets/fart.mp3");
     const mapCue = new Audio("assets/map.mp3");
+    const exitCue = new Audio("assets/exit.mp3");
     mapCue.loop = false;
     const fliesCue = new Audio("assets/flies.mp3");
     const bowCue = new Audio("assets/bow.mp3");
@@ -775,6 +776,7 @@
       if (playStart) startIntroMusic();
       if (mapFadeTimer) clearInterval(mapFadeTimer);
       mapCue.pause(); mapCue.currentTime = 0; mapCue.volume = 1;
+      exitCue.pause(); exitCue.currentTime = 0;
       if (fliesFadeTimer) clearInterval(fliesFadeTimer);
       fliesCue.pause(); fliesCue.currentTime = 0; fliesCue.volume = 0; fliesActive = false;
       const config = {
@@ -923,6 +925,7 @@
         if (game.position !== game.cave.entry) note("There is no exit from this chamber.");
         else {
           game.ended = true;
+          exitCue.play().catch(() => {});
           note(game.gold ? `You escape with the gold. Final score: ${game.score}.` : `You leave the cave alive, but without the gold. Final score: ${game.score}.`);
           if (game.map && !mapCue.paused) {
             const started = performance.now(), initialVolume = mapCue.volume;
