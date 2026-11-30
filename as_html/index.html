@@ -1023,17 +1023,21 @@
     }
 
     function contextualAction() {
-      if (!game || game.ended || locked) return;
-      if (game.position === game.cave.gold && !game.gold) act("grab", { viaEnter: true });
-      else if (game.position === game.cave.entry) act("climb");
-      else act("grab");
+      const action = actionState();
+      if (action === "Shoot") performShot();
+      else if (action === "Pickup") act("grab", { viaEnter: true });
+      else if (action === "Climb") act("climb");
     }
 
     function actionState() {
-      const state = !game || !bowState.held || game.ended ? "N/A" :
-        (game.position === game.cave.gold && !game.gold) || (game.position === game.cave.map && !game.map) ? "Pickup" :
-        game.position === game.cave.entry ? "Climb" : "Shoot";
-      if (game) game.actionState = state;
+      let state = "N/A";
+      if (game && !game.ended) {
+        const { position, cave } = game;
+        if (bowState.held) state = "Shoot";
+        else if ((position === cave.gold && !game.gold) ||
+                 (position === cave.map && !game.map)) state = "Pickup";
+        else if (position === cave.entry) state = "Climb";
+      }
       const button = document.querySelector("#action-state");
       if (button) {
         button.textContent = `Action (${state})`;
@@ -1344,20 +1348,7 @@
       if (!inside) relaxBow();
     });
     pullBow.addEventListener("pointercancel", relaxBow);
-    function performSidebarAction() {
-      const action = actionState();
-      if (action === "Pickup") act("grab", { viaEnter: true });
-      else if (action === "Climb") act("climb");
-      else if (action === "Shoot") {
-        aimingShot = false; shootingFrame = 2;
-        bowState.held = false; bowState.source = null; bowState.pointerId = null;
-        bowCue.pause(); bowCue.currentTime = 0;
-        if (act("shoot", { continueShot: true })) {
-          arrowCue.currentTime = 0; arrowCue.play().catch(() => {});
-        } else { shootingFrame = null; render(); }
-      }
-    }
-    function performKeyboardShot() {
+    function performShot() {
       aimingShot = false; shootingFrame = 2;
       bowState.held = false; bowState.source = null; bowState.pointerId = null;
       bowCue.pause(); bowCue.currentTime = 0;
@@ -1370,11 +1361,11 @@
       if (bowState.source !== "sidebar") return;
       event.preventDefault();
       skipActionClick = true;
-      performSidebarAction();
+      contextualAction();
     });
     actionButton.addEventListener("click", () => {
       if (skipActionClick) { skipActionClick = false; return; }
-      performSidebarAction();
+      contextualAction();
     });
     addEventListener("keydown", event => {
       if (event.target.matches("input, select, textarea")) return;
@@ -1385,13 +1376,12 @@
       if (event.key.toLowerCase() === "n") { newGame(true); return; }
       if (event.key === "Enter") {
         event.preventDefault();
-        if (event.shiftKey) performKeyboardShot();
-        else if (bowState.held) performSidebarAction();
+        if (event.shiftKey) performShot();
         else contextualAction();
         return;
       }
       if (event.code === "Space" && event.shiftKey) {
-        event.preventDefault(); performKeyboardShot();
+        event.preventDefault(); performShot();
         return;
       }
       const action = keymap[event.key] || keymap[event.key.toLowerCase()];
