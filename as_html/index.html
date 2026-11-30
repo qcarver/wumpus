@@ -277,7 +277,7 @@
     .cell.unvisited::before { filter: brightness(0); }
     .cell.wall::before { display: none; }
     .cell:hover { filter: brightness(1.22) drop-shadow(0 0 8px #d5b65a88); }
-    .cell.wall {
+    .cell.wall.discovered {
       cursor: not-allowed;
     }
     .fog {
@@ -793,6 +793,10 @@
       try {
         const cave = generateCave(config);
         seedEditedSinceLastCave = false;
+        bowState.held = false; bowState.source = null; bowState.pointerId = null;
+        bowCue.pause(); bowCue.currentTime = 0;
+        aimingShot = false; shootingFrame = null;
+        walkingFrame = null; walkingFinishing = false;
         game = {
           moves: 0, config, cave, position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
@@ -948,8 +952,7 @@
           const cue = game.wumpusAlive
             ? exitCues[Math.floor(Math.random() * exitCues.length)]
             : exitCue;
-          cue.currentTime = 0;
-          cue.play().catch(() => {});
+          playClosingCue(cue);
           note(game.gold ? `You escape with the gold. Final score: ${game.score}.` : `You leave the cave alive, but without the gold. Final score: ${game.score}.`);
           if (game.map && !mapCue.paused) {
             const started = performance.now(), initialVolume = mapCue.volume;
@@ -986,6 +989,20 @@
       return action === "shoot" ? shotFired : true;
     }
 
+    function playClosingCue(cue) {
+      const finishedGame = game;
+      const listeners = new AbortController();
+      const finish = () => {
+        listeners.abort();
+        finishedGame.restartReady = true;
+      };
+      for (const event of ["ended", "error"]) {
+        cue.addEventListener(event, finish, { signal: listeners.signal });
+      }
+      cue.currentTime = 0;
+      cue.play().catch(finish);
+    }
+
     function die(reason) {
       game.alive = false; game.ended = true; game.score -= 1000; note(`${reason} Final score: ${game.score}.`);
       if (!mapCue.paused) {
@@ -999,7 +1016,10 @@
       }
       const fell = reason.includes("pit");
       if (fell) { fallCue.currentTime = 0; fallCue.play().catch(() => {}); }
-      const playDeathSound = () => { deathCue.currentTime = 0; deathCue.play().catch(() => {}); };
+      const finishedGame = game;
+      const playDeathSound = () => {
+        if (game === finishedGame) playClosingCue(deathCue);
+      };
       if (fell) setTimeout(playDeathSound, 500);
       else playDeathSound();
     }
@@ -1076,13 +1096,13 @@
         else cell.classList.add("unvisited");
         if (cave.blocked.has(i)) {
           cell.classList.add("wall");
-          if (cave.discoveredBlocked.has(i)) cell.classList.add("discovered");
+          if (cave.discoveredBlocked.has(i) || game.map) cell.classList.add("discovered");
         }
         if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)) {
           cell.append(pillarCube());
         }
         if (i === cave.entry) cell.classList.add("entry");
-        cell.setAttribute("aria-label", cave.blocked.has(i) ? `Wall at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
+        cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Wall at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
         board.append(cell);
 
         if (seen && !cave.blocked.has(i)) {
@@ -1157,7 +1177,7 @@
         const fog = document.createElement("span"); fog.className = "fog";
         fog.style.backgroundPosition = `${Math.floor(Math.random() * 5) * 25}% center`;
         cell.append(fog);
-        if (!cave.blocked.has(i)) cell.addEventListener("click", () => moveToward(i));
+        if (!cell.classList.contains("discovered")) cell.addEventListener("click", () => moveToward(i));
       }
 
       ui.score.textContent = game.score;
@@ -1369,14 +1389,17 @@
     });
     addEventListener("keydown", event => {
       if (event.target.matches("input, select, textarea")) return;
-      if (event.key === "Shift" && !event.repeat) {
+      if (event.key === "Shift" && !event.repeat && !game?.ended) {
         if (!bowState.held) startBow("keyboard");
       }
       const keymap = {ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", ArrowUp:"forward", w:"forward", s:"shoot", g:"grab", c:"climb"};
       if (event.key.toLowerCase() === "n") { newGame(true); return; }
       if (event.key === "Enter") {
         event.preventDefault();
-        if (event.shiftKey) performShot();
+        if (event.repeat) return;
+        if (game?.ended) {
+          if (game.restartReady) newGame(true);
+        } else if (event.shiftKey) performShot();
         else contextualAction();
         return;
       }
