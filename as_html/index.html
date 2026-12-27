@@ -541,6 +541,45 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
     }
+
+    /* White House field tiles: orthogonal NESW presentation, unchanged Wumpus state. */
+    :root { --tile-w: clamp(68px, 9vw, 104px); --tile-h: var(--tile-w); }
+    .board-wrap { background: radial-gradient(ellipse at 50% 40%, #d9d5b3, #697e61 72%, #394b38); border-color: #a79c74; }
+    #board { filter: drop-shadow(2px 8px 9px #263b2d9a); }
+    .cell { border: 1px solid #718f6990; overflow: hidden; }
+    .cell::before, .cell.wall::before {
+      display: block; clip-path: none; inset: 0;
+      background: #6b915c url("assets/white-house-grass.svg") center / cover no-repeat;
+    }
+    .cell.wall.discovered::before {
+      background: #d7d3bd repeating-linear-gradient(0deg,#e4e1d2 0 13px,#a5a69c 13px 15px);
+      box-shadow: inset 0 0 0 7px #f9f6e6, inset 0 0 0 10px #8e9693;
+    }
+    .cell.wall:not(.discovered)::before { filter: brightness(.2); }
+    .cell.unvisited::before { filter: brightness(.24) saturate(.4); }
+    .fog { inset: 0; clip-path: none; background: #253a35; filter: none; }
+    .seen .fog, .wall.discovered .fog { opacity: 0; }
+    .cell.entry::after {
+      content: ""; position: absolute; z-index: 2; top: 1%; right: 1%;
+      width: 49%; height: 48%; pointer-events: none;
+      background: url("assets/white-house.svg") center / contain no-repeat;
+      filter: drop-shadow(1px 2px 2px #1d272a);
+    }
+    .amazon-sprite {
+      width: min(72%, 64px); aspect-ratio: 1;
+      bottom: 8%; background-image: url("assets/hero-nesw.svg");
+      background-size: 400% 400%;
+    }
+    .amazon-sprite.shooting { width: min(72%, 64px); aspect-ratio: 1; }
+    .agent { inset: 0; }
+    .stairs { inset: 12% 12% 12%; }
+    .stairs img { width: 42%; height: 45%; position: absolute; left: 7%; bottom: 2%; }
+    .pit img { border-radius: 50%; width: 65%; height: 65%; margin: 17%; }
+    .controls + .compass { margin-top: 10px; }
+    .compass { display:flex; gap:8px; margin: 0 0 12px; }
+    .compass button { flex: 1; color: #f2e8c9; border: 1px solid #917e59; background: #314b40; border-radius:5px; padding: 8px 3px; cursor:pointer; font-weight:bold; }
+    .compass button:hover, .compass button:focus-visible { background:#557b65; }
+    @media (max-width: 520px) { :root { --tile-w: clamp(56px, 18vw, 84px); --tile-h: var(--tile-w); } }
   </style>
 </head>
 <body>
@@ -562,7 +601,7 @@
 
     <main>
       <div class="play-lane">
-        <section class="board-wrap" aria-label="Wumpus cave"><div id="board" role="grid"></div></section>
+        <section class="board-wrap" aria-label="White house grounds — Wumpus cave rules"><div id="board" role="grid"></div></section>
         <form class="config" id="config">
           <label>Dimension <input id="dimension" type="number" min="3" max="8" value="4"></label>
           <label>Arrows <input id="arrows" type="number" min="0" max="9" value="1"></label>
@@ -583,7 +622,7 @@
           <div class="stats">
             <div class="stat">Score<strong id="score">0</strong></div>
             <div class="stat">Arrows<strong id="arrow-count">1</strong></div>
-            <div class="stat">Facing<strong id="facing">Right</strong></div>
+            <div class="stat">Facing<strong id="facing">East</strong></div>
             <div class="stat">Gold<strong id="gold-state">No</strong></div>
           </div>
         </section>
@@ -597,6 +636,7 @@
         </section>
         <section class="card wide">
           <h2>Actions</h2>
+          <div class="compass" aria-label="Face a cardinal direction without walking"><button type="button" data-face="up" title="Face north">N</button><button type="button" data-face="right" title="Face east">E</button><button type="button" data-face="down" title="Face south">S</button><button type="button" data-face="left" title="Face west">W</button></div>
           <div class="controls">
             <button class="action arcade rotate-left" data-action="left" aria-label="Rotate counterclockwise"></button>
             <button class="action arcade forward" data-action="forward" aria-label="Forward"></button>
@@ -618,7 +658,7 @@
     window.sayToCodex = message => console.log("TO CODEX:", message);
 
     const DIRS = ["up", "right", "down", "left"];
-    const FACING_NAMES = { up: "NorthEast", right: "SouthEast", down: "SouthWest", left: "NorthWest" };
+    const FACING_NAMES = { up: "North", right: "East", down: "South", left: "West" };
     const DELTA = { up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1] };
     const board = document.querySelector("#board");
     const form = document.querySelector("#config");
@@ -866,7 +906,7 @@
         if (next < 0 || game.cave.blocked.has(next)) {
           if (next >= 0) game.cave.discoveredBlocked.add(next);
           bumpCue.currentTime = 0; bumpCue.volume = 0.25; bumpCue.play().catch(() => {});
-          game.transient.add("bump"); note("Bump! Cold stone blocks the way.");
+          game.transient.add("bump"); note("Bump! A whitewashed wall blocks the way.");
         } else {
           const origin = game.position;
           moved = true;
@@ -1068,8 +1108,8 @@
 
     function render() {
       const {cave} = game;
-      board.style.gridTemplateColumns = `repeat(${cave.n * 2}, calc(var(--tile-w) / 2))`;
-      board.style.gridTemplateRows = `repeat(${cave.n * 2}, calc(var(--tile-h) / 2))`;
+      board.style.gridTemplateColumns = `repeat(${cave.n}, var(--tile-w))`;
+      board.style.gridTemplateRows = `repeat(${cave.n}, var(--tile-h))`;
       board.replaceChildren();
       const reveal = game.ended || game.map;
       const breezeHere = percepts().has("breeze");
@@ -1078,9 +1118,9 @@
         const cell = document.createElement("button");
         cell.type = "button";
         cell.className = "cell";
-        cell.style.gridColumn = `${col - row + cave.n} / span 2`;
-        cell.style.gridRow = `${row + col + 1} / span 2`;
-        cell.style.zIndex = String(row + col + 1);
+        cell.style.gridColumn = `${col + 1}`;
+        cell.style.gridRow = `${row + 1}`;
+        cell.style.zIndex = String(row + 1);
         if (game.moveVisual && i === game.position) {
           cell.classList.add("hero-in-transit");
         } else if (game.moveVisual && cave.blocked.has(i) &&
@@ -1099,7 +1139,7 @@
           if (cave.discoveredBlocked.has(i) || game.map) cell.classList.add("discovered");
         }
         if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)) {
-          cell.append(pillarCube());
+          cell.classList.add("white-wall");
         }
         if (i === cave.entry) cell.classList.add("entry");
         cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Wall at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
@@ -1152,26 +1192,19 @@
             }));
           }
           const sprite = document.createElement("span"); sprite.className = "amazon-sprite";
-          const standingRows = {
-            up: game.arrows ? 11 : 12,
-            right: game.arrows ? 15 : 16,
-            down: game.arrows ? 3 : 4,
-            left: game.arrows ? 7 : 8
-          };
-          const shootingRows = { up: 12, right: 16, down: 4, left: 8 };
+          // Atlas order: rows North, East, South, West; columns idle/step/idle/step.
+          // A single original, cardinal-direction sprite sheet replaces diagonal Amazon strips.
           const isShooting = shootingFrame !== null;
           const isWalking = !isShooting && walkingFrame !== null;
-          const walkRows = { up: 12, right: 16, down: 3, left: 7 };
-          const frameCount = isShooting ? 6 : isWalking ? 8 : 16;
-          const row = isShooting ? shootingRows[game.facing] : isWalking ? walkRows[game.facing] : standingRows[game.facing];
           if (isShooting) sprite.classList.add("shooting");
           if (isWalking) sprite.classList.add("walking");
-          const patch = isShooting ? "05" : isWalking ? "02" : "01";
-          sprite.style.backgroundImage = `url("assets/amazon.p${patch}.line${String(row).padStart(2, "0")}.rt.png")`;
-          sprite.style.backgroundSize = `${frameCount * 100}% 100%`;
+          const directionRow = {up: 0, right: 1, down: 2, left: 3}[game.facing];
+          const animationTick = isShooting ? shootingFrame : isWalking ? walkingFrame : heroFrame;
+          const frameIndex = isShooting ? 2 : isWalking ? Math.floor(animationTick / 2) % 4 : Math.floor(animationTick / 4) % 4;
+          sprite.style.backgroundImage = 'url("assets/hero-nesw.svg")';
+          sprite.style.backgroundSize = "400% 400%";
           sprite.style.backgroundRepeat = "no-repeat";
-          const frame = isShooting ? shootingFrame / 5 : isWalking ? walkingFrame / 7 : heroFrame / 15;
-          sprite.style.backgroundPosition = `${frame * 100}% 0`;
+          sprite.style.backgroundPosition = `${frameIndex / 3 * 100}% ${directionRow / 3 * 100}%`;
           agent.append(sprite); cell.append(agent);
         }
         const fog = document.createElement("span"); fog.className = "fog";
@@ -1387,11 +1420,25 @@
       if (skipActionClick) { skipActionClick = false; return; }
       contextualAction();
     });
+    // Compass facing never moves the hero. Existing turn/forward controls still work.
+    function faceCardinal(direction) {
+      if (!game || game.ended || locked || !DIRS.includes(direction)) return;
+      if (game.facing !== direction) {
+        game.facing = direction;
+        game.score -= 1; // Same cost as a turn; no position or hazard change.
+      }
+      note(`Facing ${FACING_NAMES[direction]}.`);
+      render();
+    }
+    document.querySelectorAll("[data-face]").forEach(button =>
+      button.addEventListener("click", () => faceCardinal(button.dataset.face)));
     addEventListener("keydown", event => {
       if (event.target.matches("input, select, textarea")) return;
       if (event.key === "Shift" && !event.repeat && !game?.ended) {
         if (!bowState.held) startBow("keyboard");
       }
+      const faceKeys = {"1":"up","2":"right","3":"down","4":"left"};
+      if (faceKeys[event.key]) { event.preventDefault(); faceCardinal(faceKeys[event.key]); return; }
       const keymap = {ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", ArrowUp:"forward", w:"forward", s:"shoot", g:"grab", c:"climb"};
       if (event.key.toLowerCase() === "n") { newGame(true); return; }
       if (event.key === "Enter") {
